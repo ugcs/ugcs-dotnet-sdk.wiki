@@ -15,7 +15,8 @@ SDK gives developer a way to implement a simple widget to display telemetry para
 | SDK version | Date | Description |
 | --- | --- | --- | 
 |   |   |   |
-| 2.11 (current master) | 2017/06/01 | SDK version compatible with latest UgCS version https://www.ugcs.com/en/page/download |
+| 3.17.117 (current master) | 2020/06/01 | SDK version compatible with latest UgCS version https://www.ugcs.com/en/page/download |
+| 2.11 | 2017/06/01 | SDK version compatible with 2.11 |
 | 2.10 | 2016/10/14 | SDK version with updated protobuf version compatible with https://www.ugcs.com/en/page/version-2-10 |
 
 
@@ -24,13 +25,13 @@ SDK gives developer a way to implement a simple widget to display telemetry para
 
 # Prerequisites
 
-Visual Studio 2013 Community Edition
+Visual Studio 2017 Community Edition
 
-.Net Framework 3.5 or later
+.Net Framework 4.5 or later
 
 Nuget package manager (shall be a part of Visual Studio)
 
-Installed UgCS application, 2.10 or later. Please note that SDK release version should be the same as UgCS version https://www.ugcs.com/en/page/download 
+Installed UgCS application, 3.17 or later. Please note that SDK release version should be the same as UgCS version https://www.ugcs.com/en/page/download
 
 **Note** : number of allowed UgCS client connections to UGCS Server depends on the license type. For Open and One versions only one connection allowed. For Pro 3 and Enterprise is unlimeted. This means that for Open and One it is not possible to have UgCS standard client and your application running at the same time.
 
@@ -140,11 +141,10 @@ This example shows how to get vehicle list from the server. First of all we need
 ```C#
 GetObjectListRequest getObjectListRequest = new GetObjectListRequest()
 {
-	ClientId = clientId,
-	ObjectType = "Vehicle",
-	RefreshDependencies = true
+    ClientId = clientId,
+    ObjectType = "Vehicle",
+    RefreshDependencies = true
 };
-getObjectListRequest.RefreshExcludes.Add("Avatar");
 getObjectListRequest.RefreshExcludes.Add("PayloadProfile");
 getObjectListRequest.RefreshExcludes.Add("Route");
 var task = messageExecutor.Submit<GetObjectListResponse>(getObjectListRequest);
@@ -254,12 +254,13 @@ var task = messageExecutor.Submit<CreateOrUpdateObjectResponse>(request);
 
 ```C#
 var byteArray = File.ReadAllBytes("Demo mission.xml");
-ImportMissionFromXmlRequest importMissionRequest = new ImportMissionFromXmlRequest()
+ImportMissionRequest importMissionRequest = new ImportMissionRequest()
 {
-	ClientId = clientId,
-	MissionXml = byteArray
+    ClientId = clientId,
+    MissionData = byteArray,
+    Filename = "Demo mission.xml"
 };
-var importMissionResponse = messageExecutor.Submit<ImportMissionFromXmlResponse>(importMissionRequest);
+var importMissionResponse = messageExecutor.Submit<ImportMissionResponse>(importMissionRequest);
 importMissionResponse.Wait();
 
 //importedMission contains imported mission from Demo mission.xml
@@ -272,10 +273,10 @@ var importedMission = importMissionResponse.Value.Mission;
 ```C#
 GetObjectRequest getMissionObjectRequest = new GetObjectRequest()
 {
-	ClientId = clientId,
-	ObjectType = "Mission",
-	ObjectId = importedMission.Id,
-	RefreshDependencies = true
+    ClientId = clientId,
+    ObjectType = "Mission",
+    ObjectId = mission.Id,
+    RefreshDependencies = true
 };
 var getMissionObjectResponse = messageExecutor.Submit<GetObjectResponse>(getMissionObjectRequest);
 getMissionObjectResponse.Wait();
@@ -297,9 +298,9 @@ Stept to import route:
 var byteArrayRoute = File.ReadAllBytes("Demo route for Copter.xml");
 ImportRouteRequest importRouteRequest = new ImportRouteRequest()
 {
-	ClientId = clientId,
-	RouteData = byteArrayRoute,
-	Filename = "Demo route for Copter.xml"
+    ClientId = clientId,
+    RouteData = byteArrayRoute,
+    Filename = "Demo route for Copter.xml"
 };
 var importRouteResponse = messageExecutor.Submit<ImportRouteResponse>(importRouteRequest);
 importRouteResponse.Wait();
@@ -309,10 +310,10 @@ System.Console.WriteLine("Demo route for Copter.xml imported to UCS with name '{
 //Add vehicle profile to route
 GetObjectRequest requestVehicle = new GetObjectRequest()
 {
-	ClientId = clientId,
-	ObjectType = "Vehicle",
-	ObjectId = 1, //EMU-COPTER-17
-	RefreshDependencies = true
+    ClientId = clientId,
+    ObjectType = "Vehicle",
+    ObjectId = 1, //EMU-COPTER-17
+    RefreshDependencies = true
 };
 var responseVehicle = messageExecutor.Submit<GetObjectResponse>(requestVehicle);
 responseVehicle.Wait();
@@ -322,11 +323,11 @@ importedRoute.Mission = missionFromUcs;
 //Save route on server
 CreateOrUpdateObjectRequest routeSaveRequest = new CreateOrUpdateObjectRequest()
 {
-	ClientId = clientId,
-	Object = new DomainObjectWrapper().Put(importedRoute, "Route"),
-	WithComposites = true,
-	ObjectType = "Route",
-	AcquireLock = false
+    ClientId = clientId,
+    Object = new DomainObjectWrapper().Put(importedRoute, "Route"),
+    WithComposites = true,
+    ObjectType = "Route",
+    AcquireLock = false
 };
 var updateRouteTask = messageExecutor.Submit<CreateOrUpdateObjectResponse>(routeSaveRequest);
 updateRouteTask.Wait();
@@ -349,18 +350,19 @@ var routeFromUcs = geRouteObjectResponse.Value.Object.Route;
 Here is a sample of telemetry request to obtain telemetry for the last hour. Not that we specify vehicle object (see Vehicles sample) as a parameter. Another important parameters are ToTime and FromTime – time interval.  Limit defines maximum number of telemetry records to be fetched. Zero means no limit.
 
 ```C#
-MessageFuture<GetTelemetryResponse> telemetryFuture = messageExecutor.Submit<GetTelemetryResponse>(new GetTelemetryRequest
+DateTime utcTime = DateTime.Now.ToUniversalTime();
+DateTime posixEpoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+TimeSpan span = utcTime - posixEpoch;
+var beginningMilliseconds = (long)span.TotalMilliseconds;
+GetTelemetryRequest telemetryRequest = new GetTelemetryRequest
 {
     ClientId = clientId,
-    Vehicle = vehicle,
-    ToTime = DateTimeUtilities.ToPosixMilliseconds(DateTime.Now),
-    FromTime = DateTimeUtilities.ToPosixMilliseconds(
-         DateTime.Now.Subtract(new TimeSpan(1, 0, 0))),
-    Limit = 0,
-    LimitSpecified = true,
-    ToTimeSpecified = true
-});
-GetTelemetryResponse telemetryResp = telemetryFuture.Value;
+    FromTime = beginningMilliseconds,
+    Limit = 10,
+    Vehicle = new Vehicle() { Id = 1 }
+};
+var responseTelemetry = messageExecutor.Submit<GetTelemetryResponse>(telemetryRequest);
+responseTelemetry.Wait();
 ```
 
 Response object contains data in Telemetry property. Each object is of TelemetryDto type. Field &quot;Type&quot; contains field type, &quot;Value&quot; contains value and &quot;Time&quot; is a POSIX time.
@@ -449,25 +451,6 @@ The following types available:
 | TT\_CAMERA\_1\_VIDEO\_COUNT |   |
 | TT\_CAMERA\_2\_VIDEO\_COUNT |   |
 
-One more important things to note is that in the sample above we use Posix time. In the future releases of SDK we will include these functions in our SDK. But you can use the following code instead for now:
-
-```C#
-public static readonly DateTime PosixEpoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-
-public static long ToPosixMilliseconds(this DateTime localTime)
-{
-   DateTime utcTime = localTime.ToUniversalTime();
-   TimeSpan span = utcTime — PosixEpoch;
-   return (long)span.TotalMilliseconds;
-}
-
-public static DateTime FromPosixMilliseconds(long milliseconds)
-{
-   TimeSpan span = TimeSpan.FromMilliseconds(milliseconds);
-   return (PosixEpoch + span).ToLocalTime();
-}
-```
-
 **Note** : telemetry recording is disabled in UgCS for Emulator by default. For development purposes is convenient to switch it on. To do that open &lt;UgCS Installation Dir&gt;\Server\ucs\ucs.properties and change field ucs.emulator.storeTelemetry= **true**.
 
 ## Subscriptions
@@ -487,10 +470,10 @@ var responce = messageExecutor.Submit<SubscribeEventResponse>(requestEvent);
 responce.Wait();
 var subscribeEventResponse = responce.Value;
 SubscriptionToken st = new SubscriptionToken(subscribeEventResponse.SubscriptionId, (
-	(notification) =>
-	{
-		//Vehicle notification
-	}
+    (notification) =>
+    {
+        //Vehicle notification
+    }
 ), eventSubscriptionWrapper);
 notificationListener.AddSubscription(st);
 ```
@@ -508,13 +491,13 @@ var responceTelemetry = messageExecutor.Submit<SubscribeEventResponse>(requestTe
 responceTelemetry.Wait();
 var subscribeEventResponseTelemetry = responceTelemetry.Value;
 SubscriptionToken stTelemetry = new SubscriptionToken(subscribeEventResponseTelemetry.SubscriptionId, (
-	(notification) =>
-	{
-		foreach (var t in notification.Event.TelemetryEvent.Telemetry)
-		{
-			System.Console.WriteLine("Vehicle id: {0} Type: {1} Value {2}", t.Vehicle.Id, t.Type.ToString(), t.Value);
-		}
-	}
+    (notification) =>
+    {
+        foreach (Telemetry t in notification.Event.TelemetryEvent.Telemetry)
+        {
+            System.Console.WriteLine("Vehicle id: {0} Code: {1} Semantic {2} Subsystem {3} Value {4}", notification.Event.TelemetryEvent.Vehicle.Id, t.TelemetryField.Code, t.TelemetryField.Semantic, t.TelemetryField.Subsystem, getTelemetryValue(t.Value));
+        }
+    }
 ), telemetrySubscriptionWrapper);
 notificationListener.AddSubscription(stTelemetry);
 ```
@@ -528,23 +511,23 @@ Route consists of segments. Each segment has parameters. Refer here https://gith
 ```C#
 Route route = new Route
 {
-    CreationTime = 123456789,
-    Name = "Route name",
+    CreationTime = ServiceHelpers.CreationTime(),
+    Name = routeName,
     Mission = mission
 };
+
 ChangeRouteVehicleProfileRequest request = new ChangeRouteVehicleProfileRequest
 {
-    ClientId = 1,
+    ClientId = _connect.AuthorizeHciResponse.ClientId,
     Route = route,
-    NewProfile = new VehicleProfile { Id = 1 }
+    NewProfile = new VehicleProfile { Id = vehicleProfile.Id }
 };
-MessageFuture<ChangeRouteVehicleProfileResponse> future = Executor.Submit<ChangeRouteVehicleProfileResponse>(request);
-
+MessageFuture<ChangeRouteVehicleProfileResponse> future =
+    _connect.Executor.Submit<ChangeRouteVehicleProfileResponse>(request);
 future.Wait();
 route = future.Value.Route;
-route.HomeLocationSource = HomeLocationSource.HLS_FIRST_WAYPOINT;
+route.Mission = mission;
 route.TrajectoryType = TrajectoryType.TT_STAIR;
-route.AltitudeType = AltitudeType.AT_AGL;
 route.MaxAltitude = 50.0;
 route.SafeAltitude = 3.0;
 route.CheckAerodromeNfz = false;
@@ -558,7 +541,7 @@ route.Failsafes.Add(new Failsafe()
     Action = FailsafeAction.FA_GO_HOME,
     ActionSpecified = true,
     Reason = FailsafeReason.FR_RC_LOST,
-    ReasonSpecified = true
+    ReasonSpecified = true,
 });
 route.Failsafes.Add(new Failsafe()
 {
@@ -595,17 +578,19 @@ var task = messageExecutor.Submit<CreateOrUpdateObjectResponse>(request);
 ### Add waypoint to route
 
 ```C#
+TraverseAlgorithm wpAlgorithm = _mappingRequestService.GetAlgoritmByClassName("com.ugcs.ucs.service.routing.impl.WaypointAlgorithm");
 SegmentDefinition newSegment = new SegmentDefinition
 {
     Uuid = Guid.NewGuid().ToString(),
-    AlgorithmClassName = "com.ugcs.ucs.service.routing.impl.WaypointAlgorithm"
+    AlgorithmClassName = wpAlgorithm.ImplementationClass
 };
-newSegment.Figure = new Figure { Type = FigureType.FT_POINT };
+newSegment.Figure = new Figure { Type = wpAlgorithm.FigureType };
+
 newSegment.ParameterValues.Add(new ParameterValue()
 {
     Name = "speed",
     Value = "5.0",
-    ValueSpecified = true
+    ValueSpecified = true,
 });
 newSegment.ParameterValues.Add(new ParameterValue()
 {
@@ -625,21 +610,30 @@ newSegment.ParameterValues.Add(new ParameterValue()
     Value = "True",
     ValueSpecified = true
 });
+//AGL, WGS84, RANGEFINDER (Only for Ardupilot)
+newSegment.ParameterValues.Add(new ParameterValue()
+{
+    Name = "altitudeType",
+    Value = "AGL", 
+    ValueSpecified = true
+});
+
+
 newSegment.Figure.Points.Add(new FigurePoint()
 {
     AglAltitude = 20,
     AglAltitudeSpecified = true,
     AltitudeType = AltitudeType.AT_AGL,
     AltitudeTypeSpecified = true,
-    Latitude = 0.99443566874164979f,
+    Latitude = lat, //0.99443566874164979,
     LatitudeSpecified = true,
-    Longitude = 0.42015588448045021f,
+    Longitude = lng, //0.42015588448045021,
     LongitudeSpecified = true,
-    Order = 0,
     Wgs84Altitude = 0.0,
     Wgs84AltitudeSpecified = true
 });
-route.Segments.Insert(0, newSegment);
+
+route.Segments.Insert(index, newSegment);
 ```
 
 ### Calculating the route
@@ -649,11 +643,18 @@ Code below initiates roite calculation
 var updatedRoute = GetUpdatedRouteById(routeId);
 ProcessRouteRequest request = new ProcessRouteRequest
 {
-    ClientId = clientId,
-    Route = route
+    ClientId = _connect.AuthorizeHciResponse.ClientId,
+    Route = updatedRoute,
 };
-MessageFuture<ProcessRouteResponse> task = messageExecutor.Submit<ProcessRouteResponse>(request);
+
+MessageFuture<ProcessRouteResponse> task = _connect.Executor.Submit<ProcessRouteResponse>(request);
 task.Wait();
+
+if (task.Exception != null || task.Value == null)
+{
+    logger.LogException(task.Exception);
+    throw new Exception("Calculate error: " + task.Exception.Message);
+}
 var processedRoute = task.Value.ProcessedRoute;
 ```
 
@@ -664,31 +665,13 @@ var processedRoute = task.Value.ProcessedRoute;
 ```C#
 UploadRouteRequest request = new UploadRouteRequest
 {
-    ClientId = clientId,
+    ClientId = _connect.AuthorizeHciResponse.ClientId,
     ProcessedRoute = route,
     Vehicle = vehicle,
 };
 MessageFuture<UploadRouteResponse> task = messageExecutor.Submit<UploadRouteResponse>(request);
 task.Wait();
 ```
-
-## Getting/setting take-off point altitude
-
-### Set takeoff point is Vehicle field update request to the server. Code below updates fields list.
-
-```C#
-var fields = new string[] { "altitudeOrigin" });
-UpdateObjectFieldsRequest request = new UpdateObjectFieldsRequest
-{
-    ClientId = clientId,
-    ObjectType = "Vehicle",
-    Object = new DomainObjectWrapper().Put(vehicle, "Vehicle"),
-};
-request.FieldNames.AddRange(fields);
-var task = messageExecutor.Submit<UpdateObjectFieldsResponse>(request);
-task.Wait();
-```
-
 ## Getting home position
 
 ### Home location is availble from vehicle telemetry.
@@ -702,34 +685,34 @@ TT_HOME_AMSL_ALTITUDE <br />
 ### Code below show how to send specific command to Vehicle
 
 ```C#
-SendCommandRequest request = new SendCommandRequest
+var sendCommandRequestGuided = new SendCommandRequest
 {
     ClientId = clientId,
     Command = new UGCS.Sdk.Protocol.Encoding.Command
     {
-        Code = "CommandCode",
-        Subsystem = Subsystem.S_FLIGHT_CONTROLLER,
+        Code = "commandCode",
+        Subsystem = Subsystem.S_FLIGHT_CONTROLLER
     }
 };
-request.Vehicles.Add(new Vehicle() { Id = vehicle.Id });
-var responce = messageExecutor.Submit<SendCommandResponse>(request);
-responce.Wait();
+sendCommandRequestGuided.Vehicles.Add(new Vehicle { Id = 2 });
+var sendCommandResponseGuided = messageExecutor.Submit<SendCommandResponse>(sendCommandRequestGuided);
+sendCommandResponseGuided.Wait();
 ```
 
 Send command examples.
 Arm example:
 
 ```C#
-SendCommandRequest request = new SendCommandRequest
+var sendCommandRequestGuided = new SendCommandRequest
 {
-     ClientId = 1,
-     Command = new UGCS.Sdk.Protocol.Encoding.Command
-     {
-         Code = "arm",
-         Subsystem = Subsystem.S_FLIGHT_CONTROLLER,
-     }
+    ClientId = clientId,
+    Command = new UGCS.Sdk.Protocol.Encoding.Command
+    {
+        Code = "arm",
+        Subsystem = Subsystem.S_FLIGHT_CONTROLLER
+    }
 };
-request.Vehicles.Add(new Vehicle() { Id = 1 });
+sendCommandRequestGuided.Vehicles.Add(new Vehicle { Id = 2 });
 ```
 
 Takeoff command with argument:
@@ -756,23 +739,24 @@ request.Command.Arguments.AddRange(list);
 Click&Go command with argument:
 
 ```C#
-var sendCommandRequest = new SendCommandRequest
+ var sendCommandRequest = new SendCommandRequest
 {
-	ClientId = _connect.AuthorizeHciResponse.ClientId,
-	Command = new UGCS.Sdk.Protocol.Encoding.Command
-	{
-		Code = "waypoint",
-		Subsystem = Subsystem.S_FLIGHT_CONTROLLER
-	}
+    ClientId = clientId,
+    Command = new UGCS.Sdk.Protocol.Encoding.Command
+    {
+        Code = "waypoint",
+        Subsystem = Subsystem.S_FLIGHT_CONTROLLER
+    }
 };
 
 sendCommandRequest.Command.Arguments.AddRange(new CommandArgument[] {
-						new CommandArgument { Code = "latitude", Value = new Value { DoubleValue = 0.994445232147517 }},
-						new CommandArgument { Code = "longitude", Value = new Value { DoubleValue = 0.4201742565140717 }},
-						new CommandArgument { Code = "altitude_agl", Value = new Value { DoubleValue = 5.0 }},
-						new CommandArgument { Code = "ground_speed", Value = new Value { DoubleValue = 5.0 }},
-						new CommandArgument { Code = "heading", Value = new Value { DoubleValue = 0.017453292519943295 }}
-					});
+                        new CommandArgument { Code = "latitude", Value = new Value { DoubleValue = 0.994445232147517 }},
+                        new CommandArgument { Code = "longitude", Value = new Value { DoubleValue = 0.4201742565140717 }},
+                        new CommandArgument { Code = "altitude_agl", Value = new Value { DoubleValue = 5.0 }},
+                        new CommandArgument { Code = "ground_speed", Value = new Value { DoubleValue = 5.0 }},
+                        new CommandArgument { Code = "heading", Value = new Value { DoubleValue = 0.017453292519943295 }}
+                    });
+
 sendCommandRequest.Vehicles.Add(new Vehicle { Id = 2 });
 var sendCommandResponse = messageExecutor.Submit<SendCommandResponse>(sendCommandRequest);
 ```
