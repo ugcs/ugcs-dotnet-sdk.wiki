@@ -521,7 +521,7 @@ A detailed description of the parameters and a description of the calculation fe
 </tbody>
 </table>
 
-<a name="creeping"></a><h2>Corridor mapping tool</h2>
+<a name="creeping"></a><h2>Creeping Line Search Pattern</h2>
 <table>
 <thead>
 <tr>
@@ -700,7 +700,7 @@ where height - AGL altitude (parameter), d - sensor width (camera profile), f - 
 </tbody>
 </table>
 
-<a name="creeping"></a><h2>Expanding Square Search Pattern</h2>
+<a name="square"></a><h2>Expanding Square Search Pattern</h2>
 <table>
 <thead>
 <tr>
