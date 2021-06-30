@@ -12,12 +12,7 @@ SDK gives developer a way to implement a simple widget to display telemetry para
 
 # Release history
 
-| SDK version | Date | Description |
-| --- | --- | --- | 
-|   |   |   |
-| 3.7 (current master) | 2020/06/01 | SDK version compatible with latest UgCS version https://www.ugcs.com/en/page/download |
-| 2.11 | 2017/06/01 | SDK version compatible with 2.11 |
-| 2.10 | 2016/10/14 | SDK version with updated protobuf version compatible with https://www.ugcs.com/en/page/version-2-10 |
+Please find the release history and release notes at https://www.nuget.org/packages/ugcs-dotnet-sdk.
 
 
 # Example of C# code
@@ -29,11 +24,11 @@ Visual Studio 2017 Community Edition
 
 .Net Framework 4.5 or later
 
-Nuget package manager (shall be a part of Visual Studio)
+NuGet package manager (shall be a part of Visual Studio)
 
 Installed UgCS application, 3.7 or later. Please note that SDK release version should be the same as UgCS version https://www.ugcs.com/en/page/download
 
-**Note** : number of allowed UgCS client connections to UGCS Server depends on the license type. For Open and One versions only one connection allowed. For Pro 3 and Enterprise is unlimeted. This means that for Open and One it is not possible to have UgCS standard client and your application running at the same time.
+**Note** : number of allowed UgCS client connections to UGCS Server depends on the license type. For Open and One versions only one connection allowed. For Pro 3 and Enterprise is unlimited. This means that for Open and One it is not possible to have UgCS standard client and your application running at the same time.
 
 # Getting started
 
